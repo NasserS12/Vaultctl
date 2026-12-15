@@ -112,6 +112,28 @@ def show_ubuntu_pro_status():
     print(f"{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
 
 
+# Longest list of package names shown per section (APT and Snap).
+MAX_UPDATES_SHOWN = 5
+
+
+def get_snap_updates():
+    """Names of snaps with a pending update, or None if the check
+    failed, so a failure is never shown as "all up to date"."""
+    try:
+        res = subprocess.run(
+            ['/usr/bin/snap', 'refresh', '--list'],
+            capture_output=True, text=True, timeout=5)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        logger.debug(f"snap refresh --list failed: {e}")
+        return None
+    if res.returncode != 0:
+        logger.debug(f"snap refresh --list failed: {res.stderr}")
+        return None
+    # First line is the table header (or "All snaps up to date.").
+    return [line.split()[0] for line in res.stdout.strip().split('\n')[1:]
+            if line.strip()]
+
+
 def show_snap_status():
     section_header("SNAP PACKAGES STATUS")
     try:
@@ -135,63 +157,24 @@ def show_snap_status():
             print(f"{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
             return
 
-        pkgs = subprocess.run(
-            ['/usr/bin/snap', 'list'],
-            capture_output=True, text=True
-        )
-        if pkgs.returncode != 0:
-            print(f"Status        : {RED}snap list failed{RESET}")
-            print(f"{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
-            return
-
-        lines = pkgs.stdout.strip().split('\n')[1:]
-        print(f"Installed     : {len(lines)} package(s)")
-
         print(f"{CYAN}[*] Checking for updates...{RESET}", end='\r')
-        update_names = []
-        try:
-            updates = subprocess.run(
-                ['/usr/bin/snap', 'refresh', '--list'],
-                capture_output=True, text=True,
-                timeout=5
-            )
-            if updates.returncode == 0:
-                out = updates.stdout.strip()
-                if not out.startswith('All snaps up to date'):
-                    update_names = [
-                        line.split()[0]
-                        for line in out.split('\n')[1:]
-                        if line.strip()
-                    ]
-        except subprocess.TimeoutExpired:
-            logger.debug("snap refresh --list timed out")
-        except subprocess.CalledProcessError as e:
-            logger.debug(f"snap refresh --list failed: {e}")
-
-        count = len(update_names)
-        if count == 0:
-            print(f"Updates       : {OK} All up to date   {RESET}")
+        updates = get_snap_updates()
+        # Trailing spaces overwrite the "Checking for updates..." line.
+        if updates is None:
+            print(
+                f"Updates       : {WARN} Could not check for "
+                f"updates{RESET}   ")
+        elif not updates:
+            print(f"Updates       : {OK} All up to date{RESET}        ")
         else:
-            print(f"Updates       : {RED}! {count} update(s) available{RESET}")
-
-        if lines:
-            print(f"\n{'NAME':<25} {'VERSION':<15} {'STATUS'}")
-            print(f"{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
-            MAX_DISPLAY = 15
-            for line in lines[:MAX_DISPLAY]:
-                parts = line.split()
-                if len(parts) < 2:
-                    continue
-                name = parts[0]
-                version = parts[1]
-                if name in update_names:
-                    status = f"{WARN} Update available{RESET}"
-                else:
-                    status = f"{OK} Latest{RESET}"
-                print(f"{name:<25} {version:<15} {status}")
-            if len(lines) > MAX_DISPLAY:
-                remaining = len(lines) - MAX_DISPLAY
-                print(f"{DIM}... and {remaining} more package(s).{RESET}")
+            print(
+                f"Updates       : {RED}! {len(updates)} "
+                f"update(s) available{RESET}   ")
+            for name in updates[:MAX_UPDATES_SHOWN]:
+                print(f"  {YELLOW}→ {name}{RESET}")
+            hidden = len(updates) - MAX_UPDATES_SHOWN
+            if hidden > 0:
+                print(f"  {DIM}... and {hidden} more update(s){RESET}")
 
     except subprocess.TimeoutExpired:
         print(f"Status : {RED}Timed out waiting for snap{RESET}")
@@ -201,9 +184,6 @@ def show_snap_status():
         logger.debug(f"show_snap_status failed: {e}")
         print(f"Status : {RED}Could not retrieve snap info{RESET}")
     print(f"{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
-
-
-MAX_SECURITY_SHOWN = 8
 
 
 def parse_upgradable(output):
@@ -242,15 +222,15 @@ def show_pending_updates():
         else:
             print(f"Status  : {WARN} {count} update(s) pending{RESET}")
 
-        # Name the security updates (up to MAX_SECURITY_SHOWN) and only
+        # Name the security updates (up to MAX_UPDATES_SHOWN) and only
         # count the rest, so they don't get lost among normal updates.
         if security:
             print(
                 f"Security: {RED}! {len(security)} security "
                 f"update(s){RESET}")
-            for pkg in security[:MAX_SECURITY_SHOWN]:
+            for pkg in security[:MAX_UPDATES_SHOWN]:
                 print(f"  {RED}→ {pkg}{RESET}")
-            hidden = len(security) - MAX_SECURITY_SHOWN
+            hidden = len(security) - MAX_UPDATES_SHOWN
             if hidden > 0:
                 print(
                     f"  {RED}... and {hidden} more security "
