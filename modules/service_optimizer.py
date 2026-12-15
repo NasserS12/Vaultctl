@@ -145,6 +145,18 @@ SERVICE_CATALOG = {
     }
 }
 
+UNIT_SUFFIXES = ('.service', '.socket', '.path', '.timer')
+
+
+def _strip_unit_suffix(name):
+    """'apt-news.service' -> 'apt-news'; names without a unit suffix
+    are returned unchanged."""
+    for ext in UNIT_SUFFIXES:
+        if name.endswith(ext):
+            return name[:-len(ext)]
+    return name
+
+
 def _is_related_unit(unit_name, service_name):
     """True only if `unit_name` is the service itself, or a
     sub-component of it separated by '.' or '-' — never a unit that
@@ -163,6 +175,10 @@ def secure_stop_service(service_name):
             f"Blocked attempt to neutralize blacklisted "
             f"service: {service_name}")
         return False
+    # Catalog keys may already carry a suffix ("apt-news.service");
+    # without stripping it, no real unit would match and the fallback
+    # below would mask a nonexistent "apt-news.service.service".
+    service_name = _strip_unit_suffix(service_name)
     try:
         scan_cmd = [
             '/usr/bin/sudo',
@@ -179,23 +195,28 @@ def secure_stop_service(service_name):
             parts = line.split()
             if parts:
                 u = parts[0]
-                if any(
-                    u.endswith(ext) for ext in [
-                        '.service',
-                        '.socket',
-                        '.path',
-                        '.timer']):
+                if u.endswith(UNIT_SUFFIXES):
                     if not any(b in u for b in CRITICAL_BLACKLIST):
                         if _is_related_unit(u , service_name):
 
                             units.append(u)
         if not units:
             units = [f"{service_name}.service"]
+        failed = []
         for unit in units:
             subprocess.run(['/usr/bin/sudo', '/usr/bin/systemctl', 'stop', unit],
                            capture_output=True)
-            subprocess.run(['/usr/bin/sudo', '/usr/bin/systemctl', 'mask',
-                           '--now', unit], capture_output=True)
+            # `mask --now` also stops the unit, so its exit code is the
+            # one that decides whether the unit was really neutralized.
+            mask_res = subprocess.run(
+                ['/usr/bin/sudo', '/usr/bin/systemctl', 'mask', '--now', unit],
+                capture_output=True)
+            if mask_res.returncode != 0:
+                failed.append(unit)
+        if failed:
+            logger.error(
+                f"Failed to mask {failed} while neutralizing {service_name}")
+            return False
         logger.info(f"Service neutralized: {service_name} (units: {units})")
         return True
     except Exception as e:

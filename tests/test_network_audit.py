@@ -1,5 +1,7 @@
 """Unit tests for modules/network_audit.py -> parse_ss_line()."""
-from modules.network_audit import parse_ss_line
+import pytest
+
+from modules.network_audit import classify_dns, parse_ss_line
 
 
 class TestParseSsLine:
@@ -73,3 +75,35 @@ class TestParseSsLine:
         )
         data = parse_ss_line(line)
         assert data["process"] == "node-server.sh"
+
+
+class TestClassifyDns:
+    @pytest.mark.parametrize("dns", [
+        "172.2.5.5",      # used to match startswith('172.2')
+        "172.200.1.1",
+        "172.250.1.1",
+        "172.15.0.1",     # just outside 172.16.0.0/12
+        "203.0.114.7",
+    ])
+    def test_public_unknown_addresses_are_suspicious(self, dns):
+        assert classify_dns(dns)[0] == "unknown"
+
+    @pytest.mark.parametrize("dns", [
+        "10.0.0.1", "192.168.1.1", "172.16.0.1", "172.20.5.5",
+        "172.31.255.254", "127.0.0.53", "fe80::1", "fd00::1",
+    ])
+    def test_private_addresses_are_local(self, dns):
+        assert classify_dns(dns)[0] in ("private", "trusted")
+
+    @pytest.mark.parametrize("dns", [
+        "8.8.8.8", "1.1.1.1", "2001:4860:4860::8888", "2606:4700:4700::1111",
+    ])
+    def test_trusted_providers_including_ipv6(self, dns):
+        assert classify_dns(dns)[0] == "trusted"
+
+    def test_resolvectl_interface_and_sni_suffixes_are_stripped(self):
+        assert classify_dns("fe80::1%eth0")[0] == "private"
+        assert classify_dns("1.1.1.1#cloudflare-dns.com")[0] == "trusted"
+
+    def test_garbage_is_unknown_not_crash(self):
+        assert classify_dns("not-an-ip")[0] == "unknown"
