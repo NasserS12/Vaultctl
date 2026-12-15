@@ -158,3 +158,33 @@ def test_prefix_match_does_not_stop_unrelated_service(mock_run):
     ]
     assert stopped_units == ["cups.service"]
     assert "cupsomethingunrelated.service" not in stopped_units
+
+
+@patch("modules.service_optimizer.os.name", "posix")
+@patch("modules.service_optimizer.subprocess.run")
+def test_catalog_name_with_service_suffix_masks_the_real_unit(mock_run):
+    """REGRESSION TEST: catalog keys like 'apt-news.service' used to
+    match no unit and fall back to masking 'apt-news.service.service'."""
+    scan_result = MagicMock(returncode=0, stdout="apt-news.service static\n")
+    mock_run.side_effect = [scan_result, MagicMock(returncode=0),
+                            MagicMock(returncode=0)]
+
+    assert secure_stop_service("apt-news.service") is True
+
+    scan_glob = mock_run.call_args_list[0].args[0][4]
+    masked = [c.args[0][4] for c in mock_run.call_args_list
+              if c.args[0][2] == "mask"]
+    assert scan_glob == "apt-news*"
+    assert masked == ["apt-news.service"]
+
+
+@patch("modules.service_optimizer.os.name", "posix")
+@patch("modules.service_optimizer.subprocess.run")
+def test_mask_failure_is_reported_as_failure(mock_run):
+    """REGRESSION TEST: a failed `systemctl mask` used to be ignored and
+    the user was told the service was neutralized."""
+    scan_result = MagicMock(returncode=0, stdout="bluetooth.service enabled\n")
+    mock_run.side_effect = [scan_result, MagicMock(returncode=0),
+                            MagicMock(returncode=1)]
+
+    assert secure_stop_service("bluetooth") is False

@@ -6,7 +6,7 @@ extracted into the pure, testable helper is_2fa_ssh_ready().
 """
 import pytest
 
-from modules.ssh_audit import get_smart_val, is_2fa_ssh_ready
+from modules.ssh_audit import get_smart_val, is_2fa_ssh_ready, strip_match_blocks
 
 # ---------------------------------------------------------------------------
 # get_smart_val
@@ -19,10 +19,12 @@ class TestGetSmartVal:
         assert value == "no"
         assert active is True
 
-    def test_commented_directive_used_as_hint_when_no_active(self):
+    def test_commented_directive_is_ignored(self):
+        # sshd never reads commented lines, so they must not be
+        # reported as the effective value.
         content = "#PermitRootLogin prohibit-password\n"
         value, active = get_smart_val(content, "PermitRootLogin")
-        assert value == "prohibit-password"
+        assert value is None
         assert active is False
 
     def test_active_wins_over_commented(self):
@@ -60,10 +62,10 @@ class TestGetSmartVal:
         assert value == "no"
         assert active is True
 
-    def test_commented_with_hash_and_space_variants(self):
+    def test_commented_with_hash_and_space_variants_is_ignored(self):
         content = "# PasswordAuthentication yes\n"
         value, active = get_smart_val(content, "PasswordAuthentication")
-        assert value == "yes"
+        assert value is None
         assert active is False
 
     def test_multiline_config_picks_correct_key(self):
@@ -132,3 +134,44 @@ class TestTwoFactorOrBugRegression:
         v_kbd, _ = get_smart_val(content, "KbdInteractiveAuthentication")
         v_chall, _ = get_smart_val(content, "ChallengeResponseAuthentication")
         assert is_2fa_ssh_ready(v_kbd, v_chall) is True
+
+
+# ---------------------------------------------------------------------------
+# Regression: commented values and Match blocks must not count as global
+# ---------------------------------------------------------------------------
+
+class TestEffectiveValueRegression:
+    def test_commented_secure_value_does_not_hide_insecure_default(self):
+        # Used to be reported as 'no' (SECURE) while sshd really used
+        # its default of 'yes'.
+        content = "#PasswordAuthentication no\n"
+        assert get_smart_val(content, "PasswordAuthentication") == (None, False)
+
+    def test_match_block_directive_is_not_global(self):
+        content = (
+            "Match User bob\n"
+            "    PasswordAuthentication no\n"
+        )
+        assert get_smart_val(content, "PasswordAuthentication") == (None, False)
+
+    def test_global_directive_before_match_block_is_kept(self):
+        content = (
+            "PasswordAuthentication yes\n"
+            "Match User bob\n"
+            "    PasswordAuthentication no\n"
+        )
+        assert get_smart_val(content, "PasswordAuthentication") == ("yes", True)
+
+    def test_match_block_ends_at_next_file(self):
+        content = (
+            "# --- FILE: /etc/ssh/sshd_config.d/50-local.conf ---\n"
+            "Match Address 10.0.0.0/8\n"
+            "    PermitRootLogin yes\n"
+            "# --- FILE: /etc/ssh/sshd_config ---\n"
+            "PermitRootLogin no\n"
+        )
+        assert get_smart_val(content, "PermitRootLogin") == ("no", True)
+
+    def test_strip_match_blocks_keeps_global_lines(self):
+        content = "Port 2222\nMatch User x\n  X11Forwarding yes\n"
+        assert strip_match_blocks(content) == "Port 2222"

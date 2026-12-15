@@ -18,30 +18,47 @@ from ui.terminal import (
     terminal_manager,
 )
 
+FILE_MARKER = "# --- FILE:"
+
+
+def strip_match_blocks(content):
+    """Drop every `Match` block from sshd_config-style `content`.
+
+    A Match block runs until the next Match line or the end of its
+    file; its directives apply only to matching connections, so they
+    must not be reported as global settings. File boundaries are
+    recognised by the FILE_MARKER lines the audit inserts between the
+    files it concatenates.
+    """
+    kept, in_match = [], False
+    for line in content.splitlines():
+        if line.startswith(FILE_MARKER):
+            in_match = False
+        elif re.match(r"^\s*match\s", line, re.I):
+            in_match = True
+        if not in_match:
+            kept.append(line)
+    return "\n".join(kept)
+
 
 def get_smart_val(content, key):
-    """Parse an sshd_config-style directive out of `content`.
+    """Parse a global sshd_config-style directive out of `content`.
 
     Returns (value, is_active):
-      - value: the first ACTIVE (uncommented) occurrence if present,
-        otherwise the first COMMENTED occurrence (as a hint of intended
-        default), otherwise None.
-      - is_active: True only if an uncommented occurrence was found.
+      - value: the first ACTIVE (uncommented) occurrence outside any
+        Match block, lowercased, or None if there is none.
+      - is_active: True if such an occurrence was found.
 
-    NOTE: this is a pure function now (content/key are explicit
-    parameters instead of relying on closures), which makes it directly
-    unit-testable — see the upcoming tests session.
+    Commented-out lines are ignored on purpose: sshd does not read
+    them, so "#PasswordAuthentication no" leaves the real default
+    (yes) in force. Callers apply sshd's own default when this
+    returns None.
     """
-    active, comment = None, None
-    pattern = re.compile(rf"^\s*(#?)\s*({key})\s+([^\s#]+)", re.I | re.M)
-    for m in pattern.finditer(content):
-        val = m.group(3).lower()
-        if m.group(1) == '':
-            active = val
-            break  # SSH uses the FIRST active occurrence
-        elif comment is None:
-            comment = val
-    return active or comment, active is not None
+    pattern = re.compile(rf"^\s*({key})\s+([^\s#]+)", re.I | re.M)
+    m = pattern.search(strip_match_blocks(content))  # FIRST occurrence wins
+    if m:
+        return m.group(2).lower(), True
+    return None, False
 
 
 def is_2fa_ssh_ready(v_kbd, v_chall):
@@ -113,25 +130,19 @@ def audit_ssh_security():
                         logger.debug(f"Could not list sshd_config.d: {e}")
             config_files.append('/etc/ssh/sshd_config')
 
+            # Read files one by one so each gets a FILE_MARKER line:
+            # strip_match_blocks() needs file boundaries to know where
+            # a Match block ends.
             content = ""
             scanned = []
-            res = subprocess.run(['/usr/bin/sudo',
-                                  '/usr/bin/cat'] + config_files,
-                                 stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE,
-                                 text=True)
-            if res.returncode == 0:
-                content = res.stdout
-                scanned = [os.path.basename(fp) for fp in config_files]
-            else:
-                for fp in config_files:
-                    res = subprocess.run(
-                        ['/usr/bin/sudo', '/usr/bin/cat', fp],
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.PIPE, text=True)
-                    if res.returncode == 0:
-                        content += f"\n# --- FILE: {fp} ---\n" + res.stdout
-                        scanned.append(os.path.basename(fp))
+            for fp in config_files:
+                res = subprocess.run(
+                    ['/usr/bin/sudo', '/usr/bin/cat', fp],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE, text=True)
+                if res.returncode == 0:
+                    content += f"\n{FILE_MARKER} {fp} ---\n" + res.stdout
+                    scanned.append(os.path.basename(fp))
 
             if scanned:
                 print(
@@ -194,7 +205,7 @@ def audit_ssh_security():
                     "CRITICAL: Set to 'no' immediately "
                     "to prevent passwordless entry.")
 
-                rh_val = v_rhosts or "no"
+                rh_val = v_rhosts or "yes"  # sshd default
                 rh_status = (
                     f"{GREEN}[ SECURE  ]{RESET}" if rh_val == 'yes'
                     else f"{RED}[  RISK   ]{RESET}")

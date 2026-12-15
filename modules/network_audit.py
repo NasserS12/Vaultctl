@@ -3,6 +3,7 @@
 UFW status + rule preview, listening ports, active outgoing
 connections, ARP table, and DNS hijack detection.
 """
+import ipaddress
 import re
 import socket
 import subprocess
@@ -45,7 +46,38 @@ TRUSTED_DNS = {
     '208.67.220.220': 'OpenDNS',
     '127.0.0.53': 'systemd-resolved (local)',
     '127.0.0.1': 'Localhost resolver',
+    '2001:4860:4860::8888': 'Google DNS',
+    '2001:4860:4860::8844': 'Google DNS',
+    '2606:4700:4700::1111': 'Cloudflare DNS',
+    '2606:4700:4700::1001': 'Cloudflare DNS',
+    '2620:fe::fe': 'Quad9 DNS',
+    '2620:fe::9': 'Quad9 DNS',
+    '2620:119:35::35': 'OpenDNS',
+    '2620:119:53::53': 'OpenDNS',
+    '::1': 'Localhost resolver',
 }
+
+
+def classify_dns(dns):
+    """Return ('trusted' | 'private' | 'unknown', label) for a DNS
+    server address string.
+
+    Uses the `ipaddress` module instead of string prefixes: a prefix
+    check like startswith('172.2') also matched public ranges such as
+    172.2.x.x and 172.200-255.x.x, hiding a rogue resolver as "local".
+    """
+    # resolvectl may print "addr%iface" or "addr#servername".
+    addr = dns.split('%', 1)[0].split('#', 1)[0]
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return 'unknown', "Unknown — verify this manually!"
+    key = str(ip)
+    if key in TRUSTED_DNS:
+        return 'trusted', TRUSTED_DNS[key]
+    if ip.is_private or ip.is_loopback or ip.is_link_local:
+        return 'private', "Local Router / Private DNS (normal)"
+    return 'unknown', "Unknown — verify this manually!"
 
 
 def parse_ss_line(line):
@@ -276,33 +308,18 @@ def audit_dns_servers():
             print(f"  {DIM}{'-' * (TERMINAL_WIDTH - 2)}{RESET}")
             any_suspicious = False
             for dns in dns_servers:
-                # Check private IP ranges (router/local DNS — normal behaviour)
-                is_private = (
-                    dns.startswith('10.') or
-                    dns.startswith('192.168.') or
-                    dns.startswith('172.16.') or
-                    dns.startswith('172.17.') or
-                    dns.startswith('172.18.') or
-                    dns.startswith('172.19.') or
-                    dns.startswith('172.2') or
-                    dns.startswith('172.30.') or
-                    dns.startswith('172.31.') or
-                    dns in ('127.0.0.1', '127.0.0.53')
-                )
-                if dns in TRUSTED_DNS:
-                    label = TRUSTED_DNS[dns]
+                kind, label = classify_dns(dns)
+                if kind == 'trusted':
                     status = f"{OK} Trusted "
-                elif is_private:
-                    label = "Local Router / Private DNS (normal)"
+                elif kind == 'private':
                     status = f"{OK} Local   "
                 else:
-                    label = "Unknown — verify this manually!"
                     status = f"{FAIL} SUSPICIOUS"
                     any_suspicious = True
                 print(
                     f"  {WHITE}{dns:<20}{RESET} "
                     f"{status:<12} "
-                    f"{YELLOW if (dns not in TRUSTED_DNS and not is_private) else DIM}"  # noqa: E501
+                    f"{YELLOW if kind == 'unknown' else DIM}"
                     f"{label}{RESET}")
 
             if any_suspicious:
