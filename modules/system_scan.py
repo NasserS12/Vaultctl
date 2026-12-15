@@ -203,7 +203,7 @@ def show_snap_status():
     print(f"{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
 
 
-MAX_SECURITY_SHOWN = 5
+MAX_SECURITY_SHOWN = 8
 
 
 def parse_upgradable(output):
