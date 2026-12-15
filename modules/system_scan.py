@@ -203,6 +203,30 @@ def show_snap_status():
     print(f"{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
 
 
+MAX_SECURITY_SHOWN = 5
+
+
+def parse_upgradable(output):
+    """Split `apt list --upgradable` output into (security, other)
+    lists of package names.
+
+    Lines look like "sudo/resolute-security 1.9.17 amd64 [...]". Only
+    the repository part is checked, so a package that merely has
+    "security" in its name is not counted as a security update.
+    """
+    security, other = [], []
+    for line in output.splitlines():
+        fields = line.split()
+        if not fields or '/' not in fields[0]:
+            continue
+        pkg, suites = fields[0].split('/', 1)
+        if any(s.endswith('-security') for s in suites.split(',')):
+            security.append(pkg)
+        else:
+            other.append(pkg)
+    return security, other
+
+
 def show_pending_updates():
     section_header("PENDING SYSTEM UPDATES")
     try:
@@ -210,42 +234,35 @@ def show_pending_updates():
             ['/usr/bin/apt', 'list', '--upgradable'],
             capture_output=True, text=True
         )
-        lines = [line for line in result.stdout.strip().split('\n')
-                 if '/' in line]
-        count = len(lines)
+        security, other = parse_upgradable(result.stdout)
+        count = len(security) + len(other)
 
         if count == 0:
-            print(f"Status : {OK} System is up to date{RESET}")
-        elif count <= 5:
-            print(f"Status : {WARN} {count} update(s) available{RESET}")
-            for line in lines:
-                pkg = line.split('/')[0]
-                print(f"  → {pkg}")
+            print(f"Status  : {OK} System is up to date{RESET}")
         else:
-            print(f"Status : {RED}! {count} updates pending{RESET}")
-            for line in lines[:5]:
-                pkg = line.split('/')[0]
-                print(f"  → {pkg}")
-            print(f"  {YELLOW}... and {count - 5} more{RESET}")
+            print(f"Status  : {WARN} {count} update(s) pending{RESET}")
 
-        # Security updates specifically
-        sec = subprocess.run(
-            ['/usr/bin/apt', 'list', '--upgradable'],
-
-            capture_output=True, text=True
-        )
-        sec_count = sum(1 for line in sec.stdout.split('\n')
-                        if 'security' in line)
-        if sec_count > 0:
+        # Name the security updates (up to MAX_SECURITY_SHOWN) and only
+        # count the rest, so they don't get lost among normal updates.
+        if security:
             print(
-                f"Security: {RED}! {sec_count} security "
-                f"update(s) critical{RESET}")
+                f"Security: {RED}! {len(security)} security "
+                f"update(s){RESET}")
+            for pkg in security[:MAX_SECURITY_SHOWN]:
+                print(f"  {RED}→ {pkg}{RESET}")
+            hidden = len(security) - MAX_SECURITY_SHOWN
+            if hidden > 0:
+                print(
+                    f"  {RED}... and {hidden} more security "
+                    f"update(s){RESET}")
+            if other:
+                print(f"  {DIM}... and {len(other)} other update(s){RESET}")
         else:
             print(f"Security: {OK} No security updates pending{RESET}")
 
     except Exception as e:
         logger.debug(f"show_pending_updates failed: {e}")
-        print(f"Status : {RED}Could not check updates{RESET}")
+        print(f"Status  : {RED}Could not check updates{RESET}")
     print(f"{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
 
 
