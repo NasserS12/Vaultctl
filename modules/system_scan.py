@@ -157,18 +157,6 @@ def show_snap_status():
             print(f"{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
             return
 
-        pkgs = subprocess.run(
-            ['/usr/bin/snap', 'list'],
-            capture_output=True, text=True
-        )
-        if pkgs.returncode != 0:
-            print(f"Status        : {RED}snap list failed{RESET}")
-            print(f"{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
-            return
-
-        lines = pkgs.stdout.strip().split('\n')[1:]
-        print(f"Installed     : {len(lines)} package(s)")
-
         print(f"{CYAN}[*] Checking for updates...{RESET}", end='\r')
         updates = get_snap_updates()
         # Trailing spaces overwrite the "Checking for updates..." line.

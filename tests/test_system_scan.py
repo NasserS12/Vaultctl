@@ -132,11 +132,9 @@ def test_get_snap_updates_failure_is_not_up_to_date(mock_run):
 
 def _snap_status_output(refresh, capsys):
     active = MagicMock(stdout="active\n")
-    installed = MagicMock(returncode=0, stdout=(
-        "Name Version Rev\nsnap0 1.0 1\nuptodate 1.0 1\n"))
     with patch("modules.system_scan.shutil.which", return_value="/usr/bin/snap"), \
             patch("modules.system_scan.subprocess.run",
-                  side_effect=[active, installed, refresh]):
+                  side_effect=[active, refresh]):
         show_snap_status()
     return capsys.readouterr().out
 
@@ -144,7 +142,7 @@ def _snap_status_output(refresh, capsys):
 def test_snap_status_lists_only_snaps_with_updates(capsys):
     out = _snap_status_output(_snap_refresh(5), capsys)
     assert out.count("→") == 5
-    assert "uptodate" not in out
+    assert "Installed" not in out
     assert "more update(s)" not in out
 
 
