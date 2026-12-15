@@ -1,10 +1,15 @@
+import subprocess
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from modules.system_scan import (
     get_os_pretty_name,
     get_package_counts,
+    get_snap_updates,
     parse_upgradable,
     show_pending_updates,
+    show_snap_status,
 )
 
 
@@ -87,10 +92,10 @@ def _security_lines(n):
 
 @patch("modules.system_scan.subprocess.run")
 def test_pending_updates_lists_all_security_at_the_limit(mock_run, capsys):
-    mock_run.return_value = MagicMock(stdout=_security_lines(8))
+    mock_run.return_value = MagicMock(stdout=_security_lines(5))
     show_pending_updates()
     out = capsys.readouterr().out
-    assert out.count("→") == 8
+    assert out.count("→") == 5
     assert "more security" not in out
 
 
@@ -100,5 +105,63 @@ def test_pending_updates_caps_security_list_above_the_limit(mock_run, capsys):
     show_pending_updates()
     out = capsys.readouterr().out
     assert "12 security update(s)" in out
-    assert out.count("→") == 8
-    assert "... and 4 more security update(s)" in out
+    assert out.count("→") == 5
+    assert "... and 7 more security update(s)" in out
+
+
+def _snap_refresh(n):
+    header = "Name  Version  Rev  Size  Publisher  Notes\n"
+    return MagicMock(returncode=0, stdout=header + "".join(
+        f"snap{i}  1.0  {i}  5MB  canonical**  -\n" for i in range(n)))
+
+
+@pytest.mark.parametrize("stdout", ["", "All snaps up to date.\n"])
+@patch("modules.system_scan.subprocess.run")
+def test_get_snap_updates_none_pending(mock_run, stdout):
+    mock_run.return_value = MagicMock(returncode=0, stdout=stdout)
+    assert get_snap_updates() == []
+
+
+@patch("modules.system_scan.subprocess.run")
+def test_get_snap_updates_failure_is_not_up_to_date(mock_run):
+    mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="err")
+    assert get_snap_updates() is None
+    mock_run.side_effect = subprocess.TimeoutExpired("snap", 5)
+    assert get_snap_updates() is None
+
+
+def _snap_status_output(refresh, capsys):
+    active = MagicMock(stdout="active\n")
+    installed = MagicMock(returncode=0, stdout=(
+        "Name Version Rev\nsnap0 1.0 1\nuptodate 1.0 1\n"))
+    with patch("modules.system_scan.shutil.which", return_value="/usr/bin/snap"), \
+            patch("modules.system_scan.subprocess.run",
+                  side_effect=[active, installed, refresh]):
+        show_snap_status()
+    return capsys.readouterr().out
+
+
+def test_snap_status_lists_only_snaps_with_updates(capsys):
+    out = _snap_status_output(_snap_refresh(5), capsys)
+    assert out.count("→") == 5
+    assert "uptodate" not in out
+    assert "more update(s)" not in out
+
+
+def test_snap_status_caps_the_list(capsys):
+    out = _snap_status_output(_snap_refresh(9), capsys)
+    assert "9 update(s) available" in out
+    assert out.count("→") == 5
+    assert "... and 4 more update(s)" in out
+
+
+def test_snap_status_all_up_to_date(capsys):
+    out = _snap_status_output(_snap_refresh(0), capsys)
+    assert "All up to date" in out
+    assert "→" not in out
+
+
+def test_snap_status_reports_failed_check(capsys):
+    out = _snap_status_output(subprocess.TimeoutExpired("snap", 5), capsys)
+    assert "Could not check for updates" in out
+    assert "All up to date" not in out
