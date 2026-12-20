@@ -50,19 +50,16 @@ CI (`.github/workflows/`) runs on pushes and PRs to `main` and `dev`. `tests.yml
 - **v1.2.3 released** (PR #6 → `main`, tag `v1.2.3`, GitHub release marked Latest): 5 bugs fixed in the service, DNS and SSH checks.
 - **PR #7 merged into `dev`:** apt security updates listed by name.
 - **PR #8 merged into `dev`:** only snaps that need an update are listed; a failed snap check no longer says "All up to date". Both lists show at most 5 names.
-- **CLAUDE.md** updated with changes 1–6 and committed on `docs/claude-md` (`d919ce8`). Not pushed.
+- **PR #9 merged into `dev`:** CLAUDE.md added (project guidance and this status section).
 - **Working rules** saved to Claude's private memory (not in the repo).
+- **`notes.md` deleted** (the working notes this section came from).
 
 ### Open issues
-- `docs/claude-md` is local only: not pushed, no PR yet.
-- `notes.md` is untracked and not in `.gitignore`, so it could be committed by accident.
 - README says the process manager can kill "by direct PID", but the code only kills PIDs shown in the table (`modules/process_manager.py`).
 - When the app runs with sudo, `diagnostic_tool.log` is created owned by root, so later runs as a normal user can't write to it.
 - `get_user_home()` in `core/sudo.py` is unused.
 - `VERSION` is still 1.2.3 while `dev` has unreleased features. This is expected until the release.
 
 ### Next steps, in order
-1. Push `docs/claude-md` and open a PR into `dev` (check the base), then merge it once CI passes.
-2. Decide what to do with `notes.md`: keep it out of git (`.gitignore`) or delete it.
-3. Optionally fix the open issues above on `fix/` branches from `dev`, plan first.
-4. Release v1.3.0: `release/1.3.0` from `dev`, set `VERSION = "1.3.0"`, PR into `main`, tag `v1.3.0`, publish the release, merge `main` back into `dev`.
+1. Optionally fix the open issues above on `fix/` branches from `dev`, plan first.
+2. Release v1.3.0: `release/1.3.0` from `dev`, set `VERSION = "1.3.0"`, PR into `main`, tag `v1.3.0`, publish the release, merge `main` back into `dev`.
