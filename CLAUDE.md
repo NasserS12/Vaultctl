@@ -46,6 +46,8 @@ CI (`.github/workflows/`) runs on pushes and PRs to `main` and `dev`. `tests.yml
 
 ## Status (2026-12-20)
 
+**Rule:** After finishing any task (merge, delete, release, fix), update the Status section before ending.
+
 ### Done
 - **v1.2.3 released** (PR #6 → `main`, tag `v1.2.3`, GitHub release marked Latest): 5 bugs fixed in the service, DNS and SSH checks.
 - **PR #7 merged into `dev`:** apt security updates listed by name.
