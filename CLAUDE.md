@@ -43,3 +43,26 @@ CI (`.github/workflows/`) runs on pushes and PRs to `main` and `dev`. `tests.yml
 - **SSH audit semantics:** the audit concatenates `/etc/ssh/sshd_config.d/*.conf` and then `/etc/ssh/sshd_config`, with `FILE_MARKER` lines between files. The **first** active occurrence of a directive wins, as in sshd. Commented lines and `Match` blocks are ignored, and when a directive is absent the caller applies sshd's default.
 - **Safety guards to preserve:** `CRITICAL_BLACKLIST` in `service_optimizer.py` (systemd-*, dbus, display managers, poweroff/reboot/targets must never be masked), `KERNEL_PID_THRESHOLD = 100` in `process_manager.py`, and a `get_confirmation` prompt before every destructive action. "Neutralize" means `systemctl stop` followed by `systemctl mask --now`.
 - When a feature is added or changed, keep README.md's feature table and feature details in sync.
+
+## Status (2026-12-20)
+
+### Done
+- **v1.2.3 released** (PR #6 → `main`, tag `v1.2.3`, GitHub release marked Latest): 5 bugs fixed in the service, DNS and SSH checks.
+- **PR #7 merged into `dev`:** apt security updates listed by name.
+- **PR #8 merged into `dev`:** only snaps that need an update are listed; a failed snap check no longer says "All up to date". Both lists show at most 5 names.
+- **CLAUDE.md** updated with changes 1–6 and committed on `docs/claude-md` (`d919ce8`). Not pushed.
+- **Working rules** saved to Claude's private memory (not in the repo).
+
+### Open issues
+- `docs/claude-md` is local only: not pushed, no PR yet.
+- `notes.md` is untracked and not in `.gitignore`, so it could be committed by accident.
+- README says the process manager can kill "by direct PID", but the code only kills PIDs shown in the table (`modules/process_manager.py`).
+- When the app runs with sudo, `diagnostic_tool.log` is created owned by root, so later runs as a normal user can't write to it.
+- `get_user_home()` in `core/sudo.py` is unused.
+- `VERSION` is still 1.2.3 while `dev` has unreleased features. This is expected until the release.
+
+### Next steps, in order
+1. Push `docs/claude-md` and open a PR into `dev` (check the base), then merge it once CI passes.
+2. Decide what to do with `notes.md`: keep it out of git (`.gitignore`) or delete it.
+3. Optionally fix the open issues above on `fix/` branches from `dev`, plan first.
+4. Release v1.3.0: `release/1.3.0` from `dev`, set `VERSION = "1.3.0"`, PR into `main`, tag `v1.3.0`, publish the release, merge `main` back into `dev`.
