@@ -48,14 +48,6 @@ CI (`.github/workflows/`) runs on pushes and PRs to `main` and `dev`. `tests.yml
 
 **Rule:** After finishing any task (merge, delete, release, fix), update the Status section before ending.
 
-### Done
-- **v1.2.3 released** (PR #6 → `main`, tag `v1.2.3`, GitHub release marked Latest): 5 bugs fixed in the service, DNS and SSH checks.
-- **PR #7 merged into `dev`:** apt security updates listed by name.
-- **PR #8 merged into `dev`:** only snaps that need an update are listed; a failed snap check no longer says "All up to date". Both lists show at most 5 names.
-- **PR #9 merged into `dev`:** CLAUDE.md added (project guidance and this status section).
-- **Working rules** saved to Claude's private memory (not in the repo).
-- **`notes.md` deleted** (the working notes this section came from).
-
 ### Open issues
 - README says the process manager can kill "by direct PID", but the code only kills PIDs shown in the table (`modules/process_manager.py`).
 - When the app runs with sudo, `diagnostic_tool.log` is created owned by root, so later runs as a normal user can't write to it.
