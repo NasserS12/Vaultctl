@@ -10,14 +10,14 @@ import subprocess
 import sys
 import time
 
-from core.logging_setup import logger
+from core.logging_setup import logger, setup_logging
 from core.version import VERSION
 from modules.network_audit import show_network_audit
 from modules.process_manager import manage_processes_live
 from modules.service_optimizer import optimize_services
 from modules.ssh_audit import audit_ssh_security
 from modules.system_scan import run_full_scan
-from ui.colors import BOLD, CYAN, DIM, GREEN, RED, RESET, TERMINAL_WIDTH, WHITE, YELLOW
+from ui.colors import BOLD, CYAN, DIM, GREEN, RED, RESET, TERMINAL_WIDTH, WARN, WHITE, YELLOW
 from ui.terminal import (
     clear_screen,
     early_lock_terminal,
@@ -165,6 +165,9 @@ def get_load_avg_text():
 
 
 def main():
+    # Kept and shown on every main-menu screen: the loop below clears
+    # the screen before drawing, so a one-off print would vanish.
+    log_warning = setup_logging()
     logger.info("=== Diagnostic Tool started ===")
     root_enabled = print_startup_message()
     try:
@@ -185,6 +188,8 @@ def main():
                 f"{pad}{CYAN}{BOLD}{title_txt}{RESET}"
                 f"{' ' * gap}{DIM}{status_txt}{RESET}")
             print(f"{pad}{DIM}{'-' * TERMINAL_WIDTH}{RESET}")
+            if log_warning:
+                print(f"{pad}  {WARN} {log_warning}")
             print()
             menu_row(pad, 1, "Full System Scan",
                      "CPU . RAM . Disk . Battery . +More")
