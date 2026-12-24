@@ -5,4 +5,4 @@ the tool still shows a sane version when run from a zip/tarball
 checkout with no .git directory.
 """
 
-VERSION = "1.2.3"
+VERSION = "1.3.0"

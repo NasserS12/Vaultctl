@@ -49,10 +49,7 @@ CI (`.github/workflows/`) runs on pushes and PRs to `main` and `dev`. `tests.yml
 **Rule:** After finishing any task (merge, delete, release, fix), update the Status section before ending.
 
 ### Open issues
-- README says the process manager can kill "by direct PID", but the code only kills PIDs shown in the table (`modules/process_manager.py`).
-- `get_user_home()` in `core/sudo.py` is unused.
-- `VERSION` is still 1.2.3 while `dev` has unreleased features. This is expected until the release.
+- None.
 
 ### Next steps, in order
-1. Optionally fix the open issues above on `fix/` branches from `dev`, plan first.
-2. Release v1.3.0: `release/1.3.0` from `dev`, set `VERSION = "1.3.0"`, PR into `main`, tag `v1.3.0`, publish the release, merge `main` back into `dev`.
+1. After tagging `v1.3.0`, merge `main` back into `dev`.

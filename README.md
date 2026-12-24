@@ -10,8 +10,8 @@ A Python CLI tool that scans, monitors, and hardens your Ubuntu/Linux system —
 
 | # | Module | Description |
 |---|--------|-------------|
-| `[1]` | **Full System Scan** | CPU · RAM · Disk · Battery · Network · Logged-in Users · Snap packages · APT updates · Ubuntu Pro / ESM status |
-| `[2]` | **Live Process Manager** | Real-time top-8 view sortable by RAM or CPU · Inspect full process details · Kill by table index or direct PID (SIGTERM & SIGKILL) |
+| `[1]` | **Full System Scan** | CPU · RAM · Disk · Battery · Network · Logged-in Users · APT security updates by name · Snap updates · Ubuntu Pro / ESM status |
+| `[2]` | **Live Process Manager** | Real-time top-8 view sortable by RAM or CPU · Inspect full process details · Kill by table index or PID shown in the table (SIGTERM & SIGKILL) |
 | `[3]` | **Network & Firewall Audit** | UFW status + rule preview · Listening ports · Active outgoing connections · ARP table · DNS hijack detection |
 | `[4]` | **SSH Security Hardening** | 11-point `sshd_config` audit · Fail2Ban / CrowdSec detection · Google Authenticator 2FA check · Actionable fix recommendations |
 | `[5]` | **Service Optimizer** | 18-service catalog with plain-English descriptions · Safety ratings · Permanent stop + mask (Deep Neutralization) |
@@ -96,7 +96,7 @@ All tests run against pure, isolated functions — they do **not** touch your re
 ## Feature Details
 
 ### Full System Scan `[1]`
-One-shot snapshot of the entire machine: CPU usage and temperature per core, RAM + swap consumption, disk partitions with color-coded fill levels, active user sessions, battery state, pending APT and Snap updates, and Ubuntu Pro / ESM subscription status.
+One-shot snapshot of the entire machine: CPU usage and temperature per core, RAM + swap consumption, disk partitions with color-coded fill levels, active user sessions, battery state, pending updates (APT security updates and Snap packages that need an update are listed by name, up to 5 each, the rest as a count), and Ubuntu Pro / ESM subscription status.
 
 ### Live Process Manager `[2]`
 Auto-refreshing table of the 8 highest-resource processes. Press `m`/`c` to toggle sort mode. Select a row number to open a detailed inspection report (exe path, threads, open files, network connections). Use `kill <#>` for graceful SIGTERM or `fkill <#>` for immediate SIGKILL — with confirmation prompt before every action.
@@ -128,7 +128,7 @@ sudo systemctl unmask <service> && sudo systemctl enable <service>
 
 ## Logging
 
-All significant events are written to `diagnostic_tool.log` in the same directory:
+All significant events are written to `diagnostic_tool.log` in the same directory. When the tool runs with `sudo`, the log file stays owned by your own user, so later runs without `sudo` can still write to it. If the log can't be opened, the tool keeps running and shows a warning in the main menu.
 
 ```
 2025-01-15 14:32:01 [INFO] Session started: authenticated with sudo.
