@@ -6,24 +6,6 @@ from core.logging_setup import logger
 from ui.colors import RED, RESET, YELLOW
 
 
-def get_user_home():
-    """Returns the home directory of the real user,
-    even if running under sudo.
-
-    NOTE: currently unused anywhere else in the codebase (dead code
-    inherited from the original single-file version). Kept here in
-    case a future feature (e.g. reading a user config file) needs it.
-    """
-    sudo_user = os.environ.get('SUDO_USER')
-    if sudo_user:
-        try:
-            import pwd
-            return pwd.getpwnam(sudo_user).pw_dir
-        except (ImportError, KeyError):
-            return os.path.expanduser(f"~{sudo_user}")
-    return os.path.expanduser("~")
-
-
 def check_sudo():
     """Checks for root privileges. Returns True if authenticated."""
     has_sudo_cache = subprocess.run(
