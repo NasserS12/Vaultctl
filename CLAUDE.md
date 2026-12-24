@@ -52,4 +52,4 @@ CI (`.github/workflows/`) runs on pushes and PRs to `main` and `dev`. `tests.yml
 - None.
 
 ### Next steps, in order
-1. After tagging `v1.3.0`, merge `main` back into `dev`.
+- None. v1.3.0 is released.
