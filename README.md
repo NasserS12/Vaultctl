@@ -11,7 +11,7 @@ A Python CLI tool that scans, monitors, and hardens your Ubuntu/Linux system —
 | # | Module | Description |
 |---|--------|-------------|
 | `[1]` | **Full System Scan** | CPU · RAM · Disk · Battery · Network · Logged-in Users · Snap packages · APT updates · Ubuntu Pro / ESM status |
-| `[2]` | **Live Process Manager** | Real-time top-8 view sortable by RAM or CPU · Inspect full process details · Kill by table index or direct PID (SIGTERM & SIGKILL) |
+| `[2]` | **Live Process Manager** | Real-time top-8 view sortable by RAM or CPU · Inspect full process details · Kill by table index or PID shown in the table (SIGTERM & SIGKILL) |
 | `[3]` | **Network & Firewall Audit** | UFW status + rule preview · Listening ports · Active outgoing connections · ARP table · DNS hijack detection |
 | `[4]` | **SSH Security Hardening** | 11-point `sshd_config` audit · Fail2Ban / CrowdSec detection · Google Authenticator 2FA check · Actionable fix recommendations |
 | `[5]` | **Service Optimizer** | 18-service catalog with plain-English descriptions · Safety ratings · Permanent stop + mask (Deep Neutralization) |
