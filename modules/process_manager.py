@@ -1,7 +1,7 @@
 """Module [2]: Live Process Manager.
 
 Real-time top-8 view sortable by RAM or CPU, process inspection,
-and kill by table index or direct PID (SIGTERM & SIGKILL).
+and kill by table index or PID shown in the table (SIGTERM & SIGKILL).
 """
 import os
 import time
